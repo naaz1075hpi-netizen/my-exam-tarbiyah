@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tarbiyah Exam: Teacher</title>
+  <link href="https://fonts.googleapis.com/css2?family=Literata:wght@400;700&family=Noto+Nastaliq+Urdu&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="sheet wide">
+    <h1>Teacher page</h1>
+    <p id="message" class="message" role="status"></p>
+
+    <form id="loginForm">
+      <label for="password">Teacher password</label>
+      <input id="password" type="password" required>
+      <button type="submit">Log in</button>
+    </form>
+
+    <section id="panel" hidden>
+      <button id="refresh">Refresh</button>
+      <button id="download" class="plain">Download CSV</button>
+      <button id="logout" class="plain">Log out</button>
+      <label for="search">Search by name or roll number</label>
+      <input id="search">
+      <p id="count"></p>
+      <div class="table-box">
+        <table>
+          <thead><tr><th>Roll</th><th>Name</th><th>Status</th><th>Score</th><th>Started</th><th>Submitted</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let token = '';
+    let results = [];
+    try { token = sessionStorage.getItem('tarbiyahTeacherToken') || ''; } catch (e) {}
+
+    function say(text) { $('message').textContent = text || ''; }
+
+    function setToken(value) {
+      token = value;
+      try { sessionStorage.setItem('tarbiyahTeacherToken', value); } catch (e) {}
+      $('loginForm').hidden = !!value;
+      $('panel').hidden = !value;
+      if (!value) { results = []; draw(); }
+    }
+
+    async function api(data) {
+      say('');
+      const url = (window.CONFIG && window.CONFIG.apiUrl) || '';
+      if (!url) throw new Error('Add the web app link in config.js first.');
+      let json;
+      try {
+        const res = await fetch(url, { method: 'POST', body: JSON.stringify(data) });
+        json = await res.json();
+      } catch (e) {
+        throw new Error('Could not connect. Please try again.');
+      }
+      if (json.expired) setToken('');
+      if (!json.ok) throw new Error(json.error || 'Something went wrong.');
+      return json;
+    }
+
+    async function load() {
+      try {
+        results = (await api({ action: 'results', token: token })).results;
+        draw();
+      } catch (err) { say(err.message); }
+    }
+
+    function draw() {
+      const find = $('search').value.trim().toLowerCase();
+      const shown = results.filter((r) => (r.roll + ' ' + r.name).toLowerCase().includes(find));
+      $('rows').textContent = '';
+      shown.forEach((r) => {
+        const tr = document.createElement('tr');
+        const score = r.score === '' ? '-' : r.score + ' / ' + r.total;
+        [r.roll, r.name, r.status, score, r.started, r.submitted || '-'].forEach((value) => {
+          const td = document.createElement('td');
+          td.dir = 'auto';
+          td.textContent = value;
+          tr.appendChild(td);
+        });
+        const button = document.createElement('button');
+        button.className = 'plain small';
+        button.textContent = 'Allow again';
+        button.onclick = () => reset(button, r.roll);
+        const cell = document.createElement('td');
+        cell.appendChild(button);
+        tr.appendChild(cell);
+        $('rows').appendChild(tr);
+      });
+      $('count').textContent = shown.length ? shown.length + ' student(s)' : 'No results to show.';
+    }
+
+    async function reset(button, roll) {
+      if (button.textContent !== 'Delete result?') {
+        button.textContent = 'Delete result?';
+        return;
+      }
+      button.disabled = true;
+      try {
+        await api({ action: 'reset', token: token, roll: roll });
+        await load();
+      } catch (err) { say(err.message); button.disabled = false; }
+    }
+
+    $('loginForm').onsubmit = async (event) => {
+      event.preventDefault();
+      try {
+        const data = await api({ action: 'login', password: $('password').value });
+        $('password').value = '';
+        setToken(data.token);
+        load();
+      } catch (err) { say(err.message); }
+    };
+
+    $('logout').onclick = async () => {
+      try { await api({ action: 'logout', token: token }); } catch (err) { say(err.message); }
+      setToken('');
+    };
+
+    $('refresh').onclick = load;
+    $('search').oninput = draw;
+
+    $('download').onclick = () => {
+      const rows = [['Roll', 'Name', 'Status', 'Score', 'Total', 'Started', 'Submitted']]
+        .concat(results.map((r) => [r.roll, r.name, r.status, r.score, r.total, r.started, r.submitted]));
+      const csv = rows.map((row) => row.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+      link.download = 'tarbiyah-exam-results.csv';
+      link.click();
+    };
+
+    setToken(token);
+    if (token) load();
+  </script>
+</body>
+</html>

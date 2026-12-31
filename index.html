@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tarbiyah Exam</title>
+  <link href="https://fonts.googleapis.com/css2?family=Literata:wght@400;700&family=Noto+Nastaliq+Urdu&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="sheet">
+    <h1>Tarbiyah Exam: Eating Manners</h1>
+    <p>Grade 1 · Total marks: 20</p>
+    <p id="message" class="message" role="status"></p>
+
+    <form id="startForm">
+      <label for="name">Your name</label>
+      <input id="name" maxlength="60" required dir="auto">
+      <label for="roll">Roll number</label>
+      <input id="roll" maxlength="20" required pattern="[A-Za-z0-9\-]+" title="Use English letters, numbers or -">
+      <p>You can take this exam only one time.</p>
+      <button type="submit">Start exam</button>
+    </form>
+
+    <form id="examForm" hidden>
+      <div class="timer">Time left: <strong id="time"></strong></div>
+      <div id="questions"></div>
+      <button type="submit">Submit answers</button>
+    </form>
+
+    <section id="result" hidden>
+      <h2>Your exam is submitted</h2>
+      <p class="score" id="score"></p>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
